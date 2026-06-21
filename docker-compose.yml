@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+
+  # Zookeeper : gestionnaire de coordination pour Kafka
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.0
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  # Kafka : broker de messages central du pipeline
+  kafka:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+  # Elasticsearch : base de données d'indexation et de recherche
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false    # désactive l'authentification pour le dev local
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m  # limite la mémoire RAM utilisée
+    ports:
+      - "9200:9200"   # port API REST d'Elasticsearch
+    volumes:
+      - es_data:/usr/share/elasticsearch/data  # persistance des données
+
+  # Kibana : interface de visualisation connectée à Elasticsearch
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.11.0
+    container_name: kibana
+    depends_on:
+      - elasticsearch
+    ports:
+      - "5601:5601"   # port interface web Kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+
+# Volume persistant pour Elasticsearch
+# Les données survivent même si le conteneur est redémarré
+volumes:
+  es_data:
